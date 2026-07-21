@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Smart Warehouse Management System</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="author" content="Amir Arsalan Tayebi (Team Lead)">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .warehouse-container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            padding: 30px;
+            width: 100%;
+            max-width: 1200px;
+        }
+        .section-title {
+            background: linear-gradient(to right, #4e54c8, #8f94fb);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: bold;
+        }
+        #warehouse-3d {
+            height: 500px;
+            background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        .input-group-text {
+            background-color: #4e54c8;
+            color: white;
+        }
+        .form-control {
+            border-radius: 8px;
+        }
+        .btn-primary {
+            background: linear-gradient(to right, #4e54c8, #8f94fb);
+            border: none;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(to left, #4e54c8, #8f94fb);
+        }
+
+        @media (max-width: 768px) {
+            .warehouse-container {
+                padding: 15px;
+            }
+            #warehouse-3d {
+                height: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container warehouse-container">
+        <div class="section-title">
+            <h2>Smart 3D Warehouse Management System</h2>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="card mb-4">
+                    <div class="card-header bg-primary text-white">
+                        Warehouse Information
+                    </div>
+                    <div class="card-body">
+                        <div class="input-group mb-3">
+                            <span class="input-group-text">Warehouse Length (m)</span>
+                            <input type="number" id="warehouse-length" class="form-control" min="1" max="50">
+                        </div>
+                        <div class="input-group mb-3">
+                            <span class="input-group-text">Warehouse Width (m)</span>
+                            <input type="number" id="warehouse-width" class="form-control" min="1" max="50">
+                        </div>
+                        <div class="input-group mb-3">
+                            <span class="input-group-text">Warehouse Height (m)</span>
+                            <input type="number" id="warehouse-height" class="form-control" min="1" max="50">
+                        </div>
+                        <div class="input-group mb-3">
+                            <span class="input-group-text">Number of Shelves</span>
+                            <input type="number" id="shelf-count" class="form-control" min="1" max="20">
+                        </div>
+                        <button onclick="createWarehouse()" class="btn btn-primary w-100">
+                            Create Smart Warehouse
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div id="shelf-inputs" class="card mb-4">
+                    <div class="card-header bg-success text-white">
+                        Product Information
+                    </div>
+                    <div class="card-body">
+                        <p class="text-center text-muted">
+                            First, enter warehouse details
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="warehouse-3d" class="mt-4"></div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+      class WarehouseManager {
+        constructor(length, width, height, shelfCount) {
+            this.length = length;
+            this.width = width;
+            this.height = height;
+            this.shelfCount = shelfCount;
+            this.items = [];
+            this.scene = null;
+            this.camera = null;
+            this.renderer = null;
+            this.controls = null;
+        }
+    
+        // Setup 3D scene
+        setupThreeJS() {
+            const container = document.getElementById('warehouse-3d');
+            
+            // Create scene
+            this.scene = new THREE.Scene();
+            this.scene.background = new THREE.Color(0xf0f0f0);
+    
+            // Setup camera
+            this.camera = new THREE.PerspectiveCamera(75, container.clientWidth / container.clientHeight, 0.1, 1000);
+            this.camera.position.set(this.length * 1.5, this.height * 1.5, this.width * 1.5);
+            this.camera.lookAt(0, 0, 0);
+    
+            // Create renderer
+            this.renderer = new THREE.WebGLRenderer({ antialias: true });
+            this.renderer.setSize(container.clientWidth, container.clientHeight);
+            container.innerHTML = '';
+            container.appendChild(this.renderer.domElement);
+    
+            // Add OrbitControls for interactive camera movement
+            this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
+            this.controls.enableDamping = true;
+            this.controls.dampingFactor = 0.05;
+            this.controls.screenSpacePanning = false;
+            this.controls.minDistance = 3;
+            this.controls.maxDistance = this.length * 3;
+            this.controls.maxPolarAngle = Math.PI / 2;
+    
+            // Add warehouse lights
+            this.addWarehouseLights();
+    
+            // Draw warehouse structure
+            this.drawWarehouseStructure();
+    
+            // Start animation loop
+            this.animate();
+        }
+    
+        // Add warehouse lighting
+        addWarehouseLights() {
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            this.scene.add(ambientLight);
+
+            const pointLightConfigurations = [
+                { 
+                    color: 0xFFB300,  
+                    intensity: 0.7, 
+                    position: { 
+                        x: this.length * 0.7, 
+                        y: this.height * 0.8, 
+                        z: this.width * 0.7 
+                    }
+                },
+                { 
+                    color: 0x00BCD4,   
+                    intensity: 0.6, 
+                    position: { 
+                        x: -this.length * 0.7, 
+                        y: this.height * 0.8, 
+                        z: -this.width * 0.7 
+                    }
+                }
+            ];
+        
+            pointLightConfigurations.forEach(config => {
+                const pointLight = new THREE.PointLight(
+                    config.color, 
+                    config.intensity, 
+                    100  
+                );
+        
+                pointLight.position.set(
+                    config.position.x, 
+                    config.position.y, 
+                    config.position.z
+                );
+        
+
+                pointLight.castShadow = true;
+                pointLight.shadow.mapSize.width = 1024;
+                pointLight.shadow.mapSize.height = 1024;
+                
+                this.scene.add(pointLight);
+        
+                const lightHelperGeometry = new THREE.SphereGeometry(0.2, 16, 16);
+                const lightHelperMaterial = new THREE.MeshBasicMaterial({ 
+                    color: config.color,
+                    transparent: true,
+                    opacity: 0.3 
+                });
+                const lightHelper = new THREE.Mesh(lightHelperGeometry, lightHelperMaterial);
+                lightHelper.position.copy(pointLight.position);
+                this.scene.add(lightHelper);
+            });
+        
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.5);
+            directionalLight.position.set(0, 1, 0);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 2048;
+            directionalLight.shadow.mapSize.height = 2048;
+            this.scene.add(directionalLight);
+        
+            const spotLight = new THREE.SpotLight(
+                0xffffff,  
+                1,       
+                100,      
+                Math.PI / 4, 
+                0.5,       
+                1         
+            );
+            spotLight.position.set(0, this.height * 0.9, 0);
+            spotLight.target.position.set(0, 0, 0);
+            spotLight.castShadow = true;
+            this.scene.add(spotLight);
+            this.scene.add(spotLight.target);
+        
+            this.renderer.shadowMap.enabled = true;
+            this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        }
+    
+        drawWarehouseStructure() {
+            const warehouseMaterial = new THREE.MeshLambertMaterial({ color: 0xdddddd, transparent: true, opacity: 0.7 });
+
+            const wallGeometry = new THREE.BoxGeometry(this.length, this.height, 0.1);
+            const wallMaterial = new THREE.MeshLambertMaterial({ color: 0xcccccc });
+    
+            const backWall = new THREE.Mesh(wallGeometry, wallMaterial);
+            backWall.position.z = -this.width / 2;
+            this.scene.add(backWall);
+    
+            const frontWall = new THREE.Mesh(wallGeometry, wallMaterial);
+            frontWall.position.z = this.width / 2;
+            this.scene.add(frontWall);
+    
+            const floorGeometry = new THREE.BoxGeometry(this.length, 0.1, this.width);
+            const floor = new THREE.Mesh(floorGeometry, warehouseMaterial);
+            floor.position.y = -this.height / 2;
+            this.scene.add(floor);
+    
+            const ceiling = new THREE.Mesh(floorGeometry, warehouseMaterial);
+            ceiling.position.y = this.height / 2;
+            this.scene.add(ceiling);
+    
+
+            this.drawShelves();
+        }
+    
+
+        drawShelves() {
+            const shelfMaterial = new THREE.MeshLambertMaterial({ color: 0x4a4a4a });
+            const shelfHeight = this.height / (this.shelfCount + 1);
+            
+            for (let i = 0; i < this.shelfCount; i++) {
+                const shelfGeometry = new THREE.BoxGeometry(this.length, 0.2, this.width);
+                const shelf = new THREE.Mesh(shelfGeometry, shelfMaterial);
+                shelf.position.y = -this.height/2 + shelfHeight * (i + 1);
+                this.scene.add(shelf);
+            }
+        }
+    
+        animate() {
+            requestAnimationFrame(() => this.animate());
+            this.controls.update();
+            this.renderer.render(this.scene, this.camera);
+        }
+    }
+    
+
+    function createWarehouse() {
+        const length = parseFloat(document.getElementById('warehouse-length').value);
+        const width = parseFloat(document.getElementById('warehouse-width').value);
+        const height = parseFloat(document.getElementById('warehouse-height').value);
+        const shelfCount = parseInt(document.getElementById('shelf-count').value);
+
+        if (!length || !width || !height || !shelfCount) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: 'Please enter all warehouse details'
+            });
+            return;
+        }
+
+        window.warehouseManager = new WarehouseManager(length, width, height, shelfCount);
+        window.warehouseManager.setupThreeJS();
+
+        const shelfInputsContainer = document.getElementById('shelf-inputs');
+        shelfInputsContainer.innerHTML = `
+            <div class="card-header bg-success text-white">Product Information</div>
+            <div class="card-body">
+                ${generateItemInputs(shelfCount)}
+                <button onclick="processItems()" class="btn btn-success w-100 mt-3">
+                    Process and Arrange Products
+                </button>
+            </div>
+        `;
+    }
+
+    function generateItemInputs(shelfCount) {
+        let inputsHtml = '';
+        for (let i = 0; i < shelfCount; i++) {
+            inputsHtml += `
+                <div class="mb-3">
+                    <h5 class="text-center">Product for Shelf ${i + 1}</h5>
+                    <div class="input-group mb-2">
+                        <span class="input-group-text">Product Name</span>
+                        <input type="text" id="item-name-${i}" class="form-control">
+                    </div>
+                    <div class="input-group mb-2">
+                        <span class="input-group-text">Weight (kg)</span>
+                        <input type="number" id="item-weight-${i}" class="form-control">
+                    </div>
+                    <div class="input-group mb-2">
+                        <span class="input-group-text">Volume (m³)</span>
+                        <input type="number" id="item-volume-${i}" class="form-control">
+                    </div>
+                </div>
+            `;
+        }
+        return inputsHtml;
+    }
+
+    function processItems() {
+        if (!window.warehouseManager) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: 'Create the warehouse first'
+            });
+            return;
+        }
+    
+        const items = [];
+        const shelfCount = window.warehouseManager.shelfCount;
+    
+        for (let i = 0; i < shelfCount; i++) {
+            const name = document.getElementById(`item-name-${i}`).value;
+            const weight = parseFloat(document.getElementById(`item-weight-${i}`).value);
+            const volume = parseFloat(document.getElementById(`item-volume-${i}`).value);
+    
+            if (name && weight && volume) {
+                items.push({ name, weight, volume });
+            }
+        }
+    
+        if (items.length === 0) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Warning',
+                text: 'Enter at least one product'
+            });
+            return;
+        }
+        Swal.fire({
+            icon: 'success',
+            title: 'Product Arrangement',
+            html: `
+                <p>Number of Products: ${items.length}</p>
+                <p>Total Weight: ${items.reduce((sum, item) => sum + item.weight, 0)} kg</p>
+                <p>Total Volume: ${items.reduce((sum, item) => sum + item.volume, 0)} m³</p>
+            `
+        });
+    }
+
+     
+    </script>
+</body>
+</html>
